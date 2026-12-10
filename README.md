@@ -180,3 +180,7 @@ The objective is to provide useful information that helps identify developing pr
 
 **Website:**
 https://spatrickohio.github.io/tugs-garage/
+
+## V12 equipment monitoring preview
+
+See the [equipment monitoring guide](docs/equipment-monitoring.md) for the Home Assistant integration, visual setup, dashboard resource, upgrade steps and validation status.
