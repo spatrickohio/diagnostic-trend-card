@@ -143,7 +143,7 @@ class EquipmentOptions(config_entries.OptionsFlow):
             physical = user_input["role"] not in ("numeric", "energy")
             prefix = "binary_sensor." if physical else "sensor."
             known = {self.settings.get("driver"), *(item["entity"] for item in inputs)}
-            unique_role = user_input["role"] not in ("level", "high") or all(
+            unique_role = user_input["role"] != "level" or all(
                 item["role"] != user_input["role"] for item in inputs
             )
             if unique_role and user_input["entity"].startswith(prefix) and user_input["entity"] not in known and len(inputs) < 24:

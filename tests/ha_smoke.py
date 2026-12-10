@@ -27,6 +27,7 @@ async def instance(config_dir):
     assert await async_from_config_dict({"persistent_notification": {}}, hass)
     hass.states.async_set("sensor.test_power", "0")
     hass.states.async_set("binary_sensor.test_high", "off")
+    hass.states.async_set("binary_sensor.test_backup", "off")
     await hass.async_start()
     try:
         yield hass
@@ -79,6 +80,10 @@ async def main(config_dir):
         await option(hass, entry, "add_input", {
             "entity": "binary_sensor.test_high", "role": "high", "label": "Test float",
             "polarity": "on", "delay": 0, "severity": "critical",
+        })
+        await option(hass, entry, "add_input", {
+            "entity": "binary_sensor.test_backup", "role": "high", "label": "Backup float",
+            "polarity": "on", "delay": 15, "severity": "warning",
         })
         await option(hass, entry, "alerts", {
             "correlate_floats": False, "response": 0, "warning_percent": 20,

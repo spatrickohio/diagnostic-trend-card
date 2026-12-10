@@ -103,6 +103,22 @@ class EquipmentTests(unittest.TestCase):
         self.assertNotIn("physical:leak", issues)
         self.assertNotIn("physical:high", self.tick(10))
 
+    def test_redundant_high_floats_keep_independent_alarm_delays(self):
+        self.config["inputs"].append(
+            {"entity": "backup_high", "role": "high", "polarity": "on", "delay": 60,
+             "severity": "warning", "label": "Redundant high float"}
+        )
+        self.monitor = engine.Monitor(self.config)
+        self.tick(0, high="on", backup_high="on")
+        issues = self.tick(20, high="on", backup_high="on")
+        self.assertEqual(issues["physical:high"][0], "critical")
+        self.assertNotIn("physical:backup_high", issues)
+        self.assertIn("float_conflict", issues)
+        issues = self.tick(40, high="off", backup_high="on")
+        self.assertNotIn("physical:high", issues)
+        self.assertEqual(issues["physical:backup_high"][0], "warning")
+        self.assertIn("float_conflict", issues)
+
     def test_level_correlation_and_sensor_failure(self):
         self.tick(0, level="off")
         self.assertIn("no_start", self.tick(20, level="off"))

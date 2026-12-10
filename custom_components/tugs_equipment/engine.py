@@ -54,6 +54,7 @@ class Monitor:
         else:
             self.track_window(now, readings)
         active = {}
+        high_correlation_due = False
         for spec in cfg["inputs"]:
             role = spec["role"]
             if role in ("numeric", "energy"):
@@ -62,12 +63,15 @@ class Monitor:
             value = readings[entity]
             if value is not None and value == spec["polarity"]:
                 since = self.active_since.setdefault(entity, now)
-                active[role] = since
+                if role == "level":
+                    active[role] = since
+                if role == "high" and now - since >= max(cfg["response"], spec["delay"]):
+                    high_correlation_due = True
                 if now - since >= spec["delay"] and role != "level":
                     issues[f"physical:{entity}"] = (spec["severity"], f"{spec['label']} is active")
             else:
                 self.active_since.pop(entity, None)
-                if role in ("level", "high") and value is not None:
+                if role == "level" and value is not None:
                     active.setdefault(f"{role}_clear", now)
         correlate = cfg.get("correlate_floats", False)
         if correlate and self.mode == "cyclic" and "level" in active:
@@ -79,7 +83,7 @@ class Monitor:
             overlap = now - max(since, self.started if self.started is not None else since)
             if self.running and overlap >= delay:
                 issues["no_clear"] = (level["severity"], "Operating level remains active while equipment runs.")
-        if correlate and "high" in active and "level_clear" in active and now - active["high"] >= cfg["response"]:
+        if correlate and high_correlation_due and "level_clear" in active:
             issues["float_conflict"] = ("warning", "Float states disagree. Check float positioning and communication.")
         runtime = data["baseline"].get("runtime_seconds")
         if runtime and self.started is not None and self.running:
