@@ -2,6 +2,13 @@
   "config": {
     "step": {
       "user": {
+        "title": "Choose a monitoring method",
+        "description": "Use cyclic monitoring for equipment that starts and stops. Choose a time-window method for continuous readings, or physical and environmental monitoring without a cycle driver.",
+        "data": {
+          "mode": "Monitoring method"
+        }
+      },
+      "equipment": {
         "title": "Equipment and cycle detection",
         "data": {
           "name": "Equipment name",
@@ -30,7 +37,8 @@
           "learning": "Baseline learning",
           "alerts": "Sensitivity and notifications",
           "reset": "Reset baseline",
-          "toggle_input": "Enable or disable sensor"
+          "toggle_input": "Enable or disable sensor",
+          "mode": "Change monitoring method"
         }
       },
       "equipment": {
@@ -66,7 +74,9 @@
           "days": "Learning duration (days)",
           "cycles": "Minimum complete cycles",
           "settle": "Ignore startup for (seconds)",
-          "minimum_run": "Minimum cycle duration (seconds)"
+          "minimum_run": "Minimum cycle duration (seconds)",
+          "windows": "Minimum complete observation windows",
+          "window_minutes": "Observation window (minutes)"
         }
       },
       "alerts": {
@@ -77,7 +87,11 @@
           "critical_percent": "Critical deviation (%)",
           "stale": "Maximum report age (seconds, 0 disables)",
           "reminder": "Reminder interval (minutes, 0 disables)",
-          "notify": "Mobile notification service"
+          "notify": "Mobile notification service",
+          "correlate_floats": "Enable sump float correlation"
+        },
+        "data_description": {
+          "correlate_floats": "Enable only when the high-level float is above the operating float. Start and drain checks also require cyclic monitoring."
         }
       },
       "reset": {
@@ -91,6 +105,13 @@
         "title": "Enable or disable a sensor",
         "data": {
           "entity": "Sensor to toggle"
+        }
+      },
+      "mode": {
+        "title": "Change monitoring method",
+        "description": "Changing monitoring method starts a new baseline.",
+        "data": {
+          "mode": "Monitoring method"
         }
       }
     },

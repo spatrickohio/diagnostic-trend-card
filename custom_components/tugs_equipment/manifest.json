@@ -5,5 +5,5 @@
   "config_flow": true,
   "documentation": "https://github.com/spatrickohio/diagnostic-trend-card",
   "iot_class": "local_polling",
-  "version": "12.0.0"
+  "version": "12.1.0"
 }

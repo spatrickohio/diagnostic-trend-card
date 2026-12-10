@@ -16,6 +16,11 @@ EQUIPMENT_TYPES = {
     "refrigerator": "Refrigerator", "freezer": "Freezer",
     "hvac": "HVAC equipment", "motor": "General motor", "custom": "Custom equipment",
 }
+MODES = {
+    "cyclic": "Cyclic equipment",
+    "continuous": "Continuously operating equipment",
+    "sensor_only": "Physical or environmental sensors",
+}
 ROLES = {
     "numeric": "Numeric operating reading", "energy": "Cumulative energy meter",
     "level": "Operating-level float", "high": "High-level float",
@@ -46,37 +51,43 @@ def fields(spec, values):
     })
 
 
-def equipment(values):
-    return fields({
-        "name": selector.TextSelector(), "type": choice(EQUIPMENT_TYPES),
-        "driver": entity("sensor"), "start": number(0.001, 10000000, "any"),
-        "stop": number(0, 10000000, "any"),
-    }, values)
+def equipment(mode, values):
+    spec = {"name": selector.TextSelector(), "type": choice(EQUIPMENT_TYPES)}
+    if mode == "cyclic":
+        spec.update(driver=entity("sensor"), start=number(0.001, 10000000, "any"),
+                    stop=number(0, 10000000, "any"))
+    return fields(spec, values)
 
 
 DEFAULTS = {
     "days": 7, "cycles": 12, "settle": 10, "minimum_run": 35, "response": 60,
     "warning_percent": 20, "critical_percent": 50, "stale": 0, "reminder": 60,
-    "notify": "",
+    "notify": "", "window_minutes": 15, "windows": 12, "correlate_floats": False,
 }
 
 
-def valid_equipment(values):
-    return bool(values["name"].strip() and values["stop"] < values["start"])
+def valid_equipment(mode, values):
+    return bool(values["name"].strip() and (mode != "cyclic" or values["stop"] < values["start"]))
 
 
 class EquipmentFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     async def async_step_user(self, user_input=None):
+        if user_input is not None:
+            self.mode = user_input["mode"]
+            return await self.async_step_equipment()
+        return self.async_show_form(step_id="user", data_schema=fields({"mode": choice(MODES)}, {"mode": "cyclic"}))
+
+    async def async_step_equipment(self, user_input=None):
         errors = {}
         if user_input is not None:
-            if valid_equipment(user_input):
-                settings = {**DEFAULTS, **user_input, "inputs": [], "revision": uuid4().hex}
+            if valid_equipment(self.mode, user_input):
+                settings = {**DEFAULTS, **user_input, "mode": self.mode, "inputs": [], "revision": uuid4().hex}
                 settings["minimum_run"] = TEMPLATES[user_input["type"]]
                 return self.async_create_entry(title=user_input["name"].strip(), data=settings)
             errors["base"] = "invalid_equipment"
-        return self.async_show_form(step_id="user", data_schema=equipment(user_input or {"type": "sump_pump"}), errors=errors)
+        return self.async_show_form(step_id="equipment", data_schema=equipment(self.mode, user_input or {"type": "custom"}), errors=errors)
 
     @staticmethod
     def async_get_options_flow(config_entry):
@@ -86,7 +97,7 @@ class EquipmentFlow(config_entries.ConfigFlow, domain=DOMAIN):
 class EquipmentOptions(config_entries.OptionsFlow):
     @property
     def settings(self):
-        return {**self.config_entry.data, **self.config_entry.options}
+        return {**DEFAULTS, "mode": "cyclic", **self.config_entry.data, **self.config_entry.options}
 
     def save(self, changes, relearn=False):
         settings = {**self.settings, **changes}
@@ -96,20 +107,34 @@ class EquipmentOptions(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input=None):
         return self.async_show_menu(step_id="init", menu_options=[
-            "equipment", "add_input", "toggle_input", "remove_input", "learning", "alerts", "reset",
+            "equipment", "mode", "add_input", "toggle_input", "remove_input", "learning", "alerts", "reset",
         ])
 
+    async def async_step_mode(self, user_input=None):
+        if user_input is not None:
+            self.pending_mode = user_input["mode"]
+            return await self.async_step_equipment()
+        return self.async_show_form(step_id="mode", data_schema=fields(
+            {"mode": choice(MODES)}, self.settings
+        ))
+
     async def async_step_equipment(self, user_input=None):
+        settings = self.settings
+        mode = getattr(self, "pending_mode", settings["mode"])
         errors = {}
         if user_input is not None:
-            if valid_equipment(user_input) and all(
-                item["entity"] != user_input["driver"] for item in self.settings["inputs"]
+            driver = user_input.get("driver")
+            if valid_equipment(mode, user_input) and all(
+                item["entity"] != driver for item in settings["inputs"]
             ):
                 self.hass.config_entries.async_update_entry(self.config_entry, title=user_input["name"].strip())
-                relearn = any(user_input[key] != self.settings[key] for key in ("driver", "start", "stop"))
-                return self.save(user_input, relearn)
+                relearn = mode != settings["mode"] or any(
+                    key in user_input and user_input[key] != settings.get(key) for key in ("driver", "start", "stop")
+                )
+                return self.save({**user_input, "mode": mode, "driver": driver}, relearn)
             errors["base"] = "invalid_equipment"
-        return self.async_show_form(step_id="equipment", data_schema=equipment(user_input or self.settings), errors=errors)
+        values = user_input or {key: value for key, value in settings.items() if value is not None}
+        return self.async_show_form(step_id="equipment", data_schema=equipment(mode, values), errors=errors)
 
     async def async_step_add_input(self, user_input=None):
         errors = {}
@@ -117,7 +142,7 @@ class EquipmentOptions(config_entries.OptionsFlow):
         if user_input is not None:
             physical = user_input["role"] not in ("numeric", "energy")
             prefix = "binary_sensor." if physical else "sensor."
-            known = {self.settings["driver"], *(item["entity"] for item in inputs)}
+            known = {self.settings.get("driver"), *(item["entity"] for item in inputs)}
             unique_role = user_input["role"] not in ("level", "high") or all(
                 item["role"] != user_input["role"] for item in inputs
             )
@@ -164,16 +189,20 @@ class EquipmentOptions(config_entries.OptionsFlow):
         }, {}))
 
     async def async_step_learning(self, user_input=None):
+        settings = self.settings
+        cyclic = settings["mode"] == "cyclic"
         errors = {}
         if user_input is not None:
-            if user_input["settle"] < user_input["minimum_run"]:
-                relearn = any(user_input[key] != self.settings[key] for key in user_input)
+            if not cyclic or user_input["settle"] < user_input["minimum_run"]:
+                relearn = any(user_input[key] != settings[key] for key in user_input)
                 return self.save(user_input, relearn)
             errors["base"] = "invalid_learning"
-        return self.async_show_form(step_id="learning", errors=errors, data_schema=fields({
-            "days": number(0, 90), "cycles": number(3, 256), "settle": number(0, 3600),
-            "minimum_run": number(1, 86400),
-        }, user_input or self.settings))
+        spec = {"days": number(0, 90)}
+        if cyclic:
+            spec.update(cycles=number(3, 256), settle=number(0, 3600), minimum_run=number(1, 86400))
+        else:
+            spec.update(windows=number(3, 256), window_minutes=number(1, 120))
+        return self.async_show_form(step_id="learning", errors=errors, data_schema=fields(spec, user_input or settings))
 
     async def async_step_alerts(self, user_input=None):
         services = [""] + sorted(f"notify.{name}" for name in self.hass.services.async_services().get("notify", {}) if name != "send_message")
@@ -185,7 +214,7 @@ class EquipmentOptions(config_entries.OptionsFlow):
             errors["base"] = "invalid_alerts"
         values = user_input or {**self.settings, "notify": self.settings["notify"] if self.settings["notify"] in services else ""}
         return self.async_show_form(step_id="alerts", errors=errors, data_schema=fields({
-            "response": number(0, 86400), "warning_percent": number(1, 499),
+            "correlate_floats": selector.BooleanSelector(), "response": number(0, 86400), "warning_percent": number(1, 499),
             "critical_percent": number(2, 500), "stale": number(0, 86400),
             "reminder": number(0, 1440), "notify": choice(choices),
         }, values))

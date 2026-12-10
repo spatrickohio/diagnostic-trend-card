@@ -29,16 +29,17 @@ class DiagnosticStatus(SensorEntity):
         issues = self.monitor.issues
         if any(severity == "critical" for severity, _ in issues.values()):
             return "critical"
-        if self.monitor.running is None:
+        if self.monitor.unavailable:
             return "monitoring_unavailable"
         if issues:
             return "warning"
-        return "normal" if self.monitor.saved["baseline"] else "learning"
+        return "normal" if self.monitor.saved["baseline"] or not self.monitor.requires_baseline else "learning"
 
     @property
     def extra_state_attributes(self):
         return {
             "running": self.monitor.running,
+            "mode": self.monitor.mode,
             "baseline_ready": bool(self.monitor.saved["baseline"]),
             "conditions": [message for _, message in self.monitor.issues.values()],
             "history": self.monitor.saved["history"][-10:],

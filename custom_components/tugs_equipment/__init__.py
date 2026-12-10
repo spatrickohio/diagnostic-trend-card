@@ -23,7 +23,9 @@ async def async_setup_entry(hass, entry):
     monitor = Monitor(settings, saved)
     entry.runtime_data = monitor
     inputs = {item["entity"]: item for item in settings["inputs"]}
-    entities = set(inputs) | {settings["driver"]}
+    entities = set(inputs)
+    if monitor.mode == "cyclic":
+        entities.add(settings["driver"])
     notification_id = f"{DOMAIN}_{entry.entry_id}"
     alerts = monitor.saved["alerts"]
 
@@ -80,7 +82,8 @@ async def async_setup_entry(hass, entry):
         update(dt_util.utcnow())
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(async_track_state_change_event(hass, entities, on_state))
+    if entities:
+        entry.async_on_unload(async_track_state_change_event(hass, entities, on_state))
     entry.async_on_unload(async_track_time_interval(hass, on_timer, timedelta(seconds=10)))
     entry.async_on_unload(entry.add_update_listener(_reload))
     on_timer(dt_util.utcnow())

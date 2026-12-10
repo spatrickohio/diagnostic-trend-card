@@ -184,3 +184,13 @@ https://spatrickohio.github.io/tugs-garage/
 ## V12 equipment monitoring preview
 
 See the [equipment monitoring guide](docs/equipment-monitoring.md) for the Home Assistant integration, visual setup, dashboard resource, upgrade steps and validation status.
+
+## Revision history
+
+| Revision | Changes |
+| --- | --- |
+| V11.1 | Restored amber power-factor readings and corrected number formatting. |
+| V12 | Added persistent Home Assistant diagnostics, physical alarms, notifications and a visual dashboard editor. |
+| V12.1 | Added cyclic, continuous and sensor-only monitoring choices, explicit float correlation, a native-themed universal dashboard card, individual numeric and binary trends and visual/YAML configuration. |
+
+See the [universal card setup and YAML reference](docs/card-configuration.md) for examples.

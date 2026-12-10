@@ -14,6 +14,7 @@ class EquipmentTests(unittest.TestCase):
     def setUp(self):
         self.config = {
             "driver": "power", "start": 10, "stop": 5, "days": 0,
+            "correlate_floats": True,
             "cycles": 3, "settle": 10, "minimum_run": 35,
             "warning_percent": 20, "critical_percent": 50, "response": 20,
             "inputs": [
@@ -132,6 +133,72 @@ class EquipmentTests(unittest.TestCase):
         for value in ("unknown", "unavailable", "nan", "inf", None, ""):
             self.assertIsNone(engine.numeric(value))
         self.assertEqual(engine.numeric("0.95"), 0.95)
+
+
+class WindowTests(unittest.TestCase):
+    def setUp(self):
+        self.config = {
+            "mode": "continuous", "days": 0, "windows": 3, "window_minutes": 1,
+            "warning_percent": 20, "critical_percent": 50, "response": 10,
+            "inputs": [
+                {"entity": "temperature", "role": "numeric"},
+                {"entity": "meter", "role": "energy"},
+            ],
+        }
+        self.now = 0
+        self.monitor = engine.Monitor(self.config)
+
+    def window(self, temperature=20, start_meter=0, increase=1, reset=False):
+        if self.now == 0:
+            self.monitor.tick(0, {"temperature": temperature, "meter": start_meter})
+        for index in range(1, 7):
+            self.now += 10
+            meter = start_meter + index * increase / 6
+            if reset and index == 3:
+                meter = 0
+            issues = self.monitor.tick(self.now, {"temperature": temperature, "meter": meter})
+        return issues
+
+    def test_continuous_baseline_no_cycle_metrics_and_detects_deviation(self):
+        for index in range(3):
+            self.window(start_meter=index)
+        self.assertEqual(self.monitor.saved["baseline"]["temperature"][0], 20)
+        self.assertEqual(self.monitor.saved["baseline"]["meter"][0], 1)
+        self.assertNotIn("runtime_seconds", self.monitor.saved["baseline"])
+        self.assertNotIn("cycles_per_hour", self.monitor.saved["baseline"])
+        self.assertIn("deviation:temperature", self.window(35, start_meter=3))
+        self.assertEqual(self.monitor.saved["baseline"]["temperature"][0], 20)
+        self.assertNotIn("deviation:temperature", self.window(20, start_meter=4))
+        snapshot = json.loads(json.dumps(self.monitor.saved))
+        self.assertEqual(engine.Monitor(self.config, snapshot).saved["baseline"], snapshot["baseline"])
+
+    def test_missing_windows_and_energy_reset_do_not_train(self):
+        for index in range(3):
+            self.window(None, start_meter=index + 1, reset=True)
+        self.assertFalse(self.monitor.saved["baseline"])
+        self.now += 600
+        issues = self.monitor.tick(self.now, {"temperature": None, "meter": None})
+        self.assertTrue(self.monitor.unavailable)
+        self.assertIn("sensor:temperature", issues)
+        self.assertEqual(self.monitor.window_started, self.now)
+        self.assertFalse(self.monitor.saved["training"])
+
+    def test_sensor_only_without_numeric_learning_and_float_opt_in(self):
+        self.config.update(mode="sensor_only", inputs=[
+            {"entity": "low", "role": "level", "polarity": "on", "delay": 0,
+             "severity": "warning", "label": "Operating float"},
+            {"entity": "high", "role": "high", "polarity": "on", "delay": 0,
+             "severity": "critical", "label": "High float"},
+        ])
+        monitor = engine.Monitor(self.config)
+        self.assertFalse(monitor.requires_baseline)
+        monitor.tick(0, {"low": "off", "high": "on"})
+        issues = monitor.tick(15, {"low": "off", "high": "on"})
+        self.assertIn("physical:high", issues)
+        self.assertNotIn("float_conflict", issues)
+        self.assertNotIn("no_start", issues)
+        self.config["correlate_floats"] = True
+        self.assertIn("float_conflict", monitor.tick(20, {"low": "off", "high": "on"}))
 
 
 if __name__ == "__main__":
