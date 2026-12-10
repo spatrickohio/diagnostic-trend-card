@@ -87,11 +87,13 @@ class Monitor:
                     active.setdefault(f"{role}_clear", now)
         if "level" in active:
             since = active["level"]
-            level_delay = next(item["delay"] for item in cfg["inputs"] if item["role"] == "level")
-            if self.running is False and now - since >= max(cfg["response"], level_delay):
-                issues["no_start"] = ("warning", "Operating level remains active. Equipment may not have started.")
-            if self.running and now - max(since, self.started if self.started is not None else since) >= max(cfg["response"], level_delay):
-                issues["no_clear"] = ("warning", "Operating level remains active while equipment runs.")
+            level = next(item for item in cfg["inputs"] if item["role"] == "level")
+            delay = max(cfg["response"], level["delay"])
+            if self.running is False and now - since >= delay:
+                issues["no_start"] = (level["severity"], "Operating level remains active. Equipment may not have started.")
+            overlap = now - max(since, self.started if self.started is not None else since)
+            if self.running and overlap >= delay:
+                issues["no_clear"] = (level["severity"], "Operating level remains active while equipment runs.")
         if "high" in active and "level_clear" in active and now - active["high"] >= cfg["response"]:
             issues["float_conflict"] = ("warning", "Float states disagree. Check float positioning and communication.")
         runtime = data["baseline"].get("runtime_seconds")

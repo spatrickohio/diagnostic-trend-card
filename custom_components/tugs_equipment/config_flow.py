@@ -11,10 +11,21 @@ TEMPLATES = {
     "sump_pump": 30, "well_pump": 30, "refrigerator": 180,
     "freezer": 180, "hvac": 120, "motor": 45, "custom": 45,
 }
-ROLES = ["numeric", "energy", "level", "high", "leak", "alarm"]
+EQUIPMENT_TYPES = {
+    "sump_pump": "Sump pump", "well_pump": "Well pump",
+    "refrigerator": "Refrigerator", "freezer": "Freezer",
+    "hvac": "HVAC equipment", "motor": "General motor", "custom": "Custom equipment",
+}
+ROLES = {
+    "numeric": "Numeric operating reading", "energy": "Cumulative energy meter",
+    "level": "Operating-level float", "high": "High-level float",
+    "leak": "Floor leak detector", "alarm": "Other binary alarm",
+}
 
 
 def choice(options):
+    if isinstance(options, dict):
+        options = [{"value": value, "label": label} for value, label in options.items()]
     return selector.SelectSelector(selector.SelectSelectorConfig(options=list(options)))
 
 
@@ -37,7 +48,7 @@ def fields(spec, values):
 
 def equipment(values):
     return fields({
-        "name": selector.TextSelector(), "type": choice(TEMPLATES),
+        "name": selector.TextSelector(), "type": choice(EQUIPMENT_TYPES),
         "driver": entity("sensor"), "start": number(0.001, 10000000, "any"),
         "stop": number(0, 10000000, "any"),
     }, values)
@@ -112,13 +123,15 @@ class EquipmentOptions(config_entries.OptionsFlow):
             )
             if unique_role and user_input["entity"].startswith(prefix) and user_input["entity"] not in known and len(inputs) < 24:
                 user_input["label"] = user_input["label"].strip() or user_input["entity"]
+                if user_input["severity"] == "role_default":
+                    user_input["severity"] = "critical" if user_input["role"] in ("high", "leak") else "warning"
                 return self.save({"inputs": [*inputs, user_input]}, not physical)
             errors["base"] = "invalid_input"
         schema = fields({
             "entity": entity(["sensor", "binary_sensor"]), "role": choice(ROLES),
             "label": selector.TextSelector(), "polarity": choice(["on", "off"]),
-            "delay": number(0, 86400), "severity": choice(["warning", "critical"]),
-        }, user_input or {"role": "numeric", "label": "", "polarity": "on", "delay": 0, "severity": "critical"})
+            "delay": number(0, 86400), "severity": choice({"role_default": "Use role default", "warning": "Warning", "critical": "Critical"}),
+        }, user_input or {"role": "numeric", "label": "", "polarity": "on", "delay": 0, "severity": "role_default"})
         return self.async_show_form(step_id="add_input", data_schema=schema, errors=errors)
 
     async def async_step_toggle_input(self, user_input=None):
