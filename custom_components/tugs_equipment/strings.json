@@ -1,0 +1,128 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Choose a monitoring method",
+        "description": "Use cyclic monitoring for equipment that starts and stops. Choose a time-window method for continuous readings, or physical and environmental monitoring without a cycle driver.",
+        "data": {
+          "mode": "Monitoring method"
+        }
+      },
+      "equipment": {
+        "title": "Equipment and cycle detection",
+        "data": {
+          "name": "Equipment name",
+          "type": "Equipment type",
+          "driver": "Power or current entity",
+          "start": "Start at or above (sensor units)",
+          "stop": "Stop below (sensor units)"
+        }
+      }
+    },
+    "error": {
+      "invalid_equipment": "Enter a name and a stop threshold below the start threshold. Choose a driver that is not an additional input.",
+      "invalid_input": "Choose a unique input with a compatible entity domain. Up to 24 additional inputs are supported.",
+      "invalid_learning": "The startup settling time must be shorter than the minimum cycle duration.",
+      "invalid_alerts": "The critical threshold must exceed the warning threshold."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Manage equipment monitoring",
+        "menu_options": {
+          "equipment": "Equipment and cycle detection",
+          "add_input": "Add sensor",
+          "remove_input": "Remove sensor",
+          "learning": "Baseline learning",
+          "alerts": "Sensitivity and notifications",
+          "reset": "Reset baseline",
+          "toggle_input": "Enable or disable sensor",
+          "mode": "Change monitoring method"
+        }
+      },
+      "equipment": {
+        "title": "Equipment and cycle detection",
+        "data": {
+          "name": "Equipment name",
+          "type": "Equipment type",
+          "driver": "Power or current entity",
+          "start": "Start at or above (sensor units)",
+          "stop": "Stop below (sensor units)"
+        }
+      },
+      "add_input": {
+        "title": "Add a sensor",
+        "data": {
+          "entity": "Sensor",
+          "role": "Role",
+          "label": "Display label",
+          "polarity": "Active binary state",
+          "delay": "Binary activation delay (seconds)",
+          "severity": "Binary alarm severity"
+        }
+      },
+      "remove_input": {
+        "title": "Remove a sensor",
+        "data": {
+          "entity": "Sensor"
+        }
+      },
+      "learning": {
+        "title": "Baseline learning",
+        "data": {
+          "days": "Learning duration (days)",
+          "cycles": "Minimum complete cycles",
+          "settle": "Ignore startup for (seconds)",
+          "minimum_run": "Minimum cycle duration (seconds)",
+          "windows": "Minimum complete observation windows",
+          "window_minutes": "Observation window (minutes)"
+        }
+      },
+      "alerts": {
+        "title": "Sensitivity and notifications",
+        "data": {
+          "response": "Float response interval (seconds)",
+          "warning_percent": "Warning deviation (%)",
+          "critical_percent": "Critical deviation (%)",
+          "stale": "Maximum report age (seconds, 0 disables)",
+          "reminder": "Reminder interval (minutes, 0 disables)",
+          "notify": "Mobile notification service",
+          "correlate_floats": "Enable sump float correlation"
+        },
+        "data_description": {
+          "correlate_floats": "Enable only when the high-level float is above the operating float. Start and drain checks also require cyclic monitoring."
+        }
+      },
+      "reset": {
+        "title": "Reset learned baseline",
+        "data": {
+          "confirm": "Confirm reset and start learning again"
+        },
+        "description": "Use after maintenance or replacement while the equipment is operating normally."
+      },
+      "toggle_input": {
+        "title": "Enable or disable a sensor",
+        "data": {
+          "entity": "Sensor to toggle"
+        }
+      },
+      "mode": {
+        "title": "Change monitoring method",
+        "description": "Changing monitoring method starts a new baseline.",
+        "data": {
+          "mode": "Monitoring method"
+        }
+      }
+    },
+    "error": {
+      "invalid_equipment": "Enter a name and a stop threshold below the start threshold. Choose a driver that is not an additional input.",
+      "invalid_input": "Choose a unique input with a compatible entity domain. Up to 24 additional inputs are supported.",
+      "invalid_learning": "The startup settling time must be shorter than the minimum cycle duration.",
+      "invalid_alerts": "The critical threshold must exceed the warning threshold."
+    },
+    "abort": {
+      "no_inputs": "There are no additional sensors to remove."
+    }
+  }
+}

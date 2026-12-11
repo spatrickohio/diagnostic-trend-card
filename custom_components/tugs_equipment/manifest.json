@@ -1,0 +1,9 @@
+{
+  "domain": "tugs_equipment",
+  "name": "Tug's Garage Equipment Monitoring",
+  "codeowners": ["@spatrickohio"],
+  "config_flow": true,
+  "documentation": "https://github.com/spatrickohio/diagnostic-trend-card",
+  "iot_class": "local_polling",
+  "version": "12.1.0"
+}
